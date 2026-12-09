@@ -54,8 +54,20 @@ class SmartiscanRecentsView @JvmOverloads constructor(
      * 100 px, or once the key has opened recents); from an app they are there at once. Strip and broom always
      * come in afterwards.
      */
+    /**
+     * Desktop swipe: Launcher3 starts the panel at full screen scale (the state behind home) and shrinks it with
+     * the finger; A11 shows the cards at their size from the start (plus its own 1.1 -> 1). The scale stays 1
+     * until recents settles or the gesture goes elsewhere.
+     */
+    private var holdScale = false
+
+    override fun setScaleX(scaleX: Float) = super.setScaleX(if (holdScale) 1f else scaleX)
+    override fun setScaleY(scaleY: Float) = super.setScaleY(if (holdScale) 1f else scaleY)
+
     fun onSmartiscanEntry(e: SmartiscanBackdrop.Entry) {
         cancelEntryAnims()
+        holdScale = e == SmartiscanBackdrop.Entry.SWIPE_HOME
+        if (holdScale) { scaleX = 1f; scaleY = 1f }
         entry = e
         contentShown = e == SmartiscanBackdrop.Entry.APP
         alpha = if (contentShown) 1f else 0f
@@ -102,6 +114,7 @@ class SmartiscanRecentsView @JvmOverloads constructor(
 
     /** Recents settled: the rest of the A11 sequence for the entry. */
     private fun onSmartiscanShown() {
+        holdScale = false
         when (entry) {
             SmartiscanBackdrop.Entry.KEY_HOME -> {
                 // A11 showByMenu: cards fade in (300 ms), then strip, broom and background
@@ -401,7 +414,18 @@ class SmartiscanRecentsView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Desktop swipe: Launcher3 adds a hidden stub tile for the desktop and centres it (quick switch from home).
+     * A11 has no quick switch on the desktop and shows the newest card in the middle while the finger moves,
+     * so the stub is left out, as on the recents key path (which never calls this).
+     */
+    override fun onGestureAnimationStartOnHome(homeTaskInfo: com.android.wm.shell.shared.GroupedTaskInfo?) {
+        if (SmartiscanRecents.inUse(context)) return
+        super.onGestureAnimationStartOnHome(homeTaskInfo)
+    }
+
     override fun onStateTransitionStart(toState: RecentsState) {
+        if (!toState.isRecentsViewVisible()) holdScale = false
         super.onStateTransitionStart(toState)
         if (!toState.isRecentsViewVisible()) SmartiscanBackdrop.get()?.onHidden()
     }

@@ -205,6 +205,11 @@ class SmartiscanBackdrop @JvmOverloads constructor(
         return min(m.widthPixels, m.heightPixels).toFloat()
     }
 
+    /** Debug only: a factor on the radius, to match the A11 look (debug.smartiscan.recents.blur). */
+    private val blurScale: Float by lazy {
+        android.os.SystemProperties.get("debug.smartiscan.recents.blur", "").toFloatOrNull() ?: BLUR_SCALE
+    }
+
     /** Blur radius: A11 (int)(amount x 200) px (SurfaceFlinger background blur) in screen px. */
     private fun setPicture(b: Bitmap) {
         pic.bitmap = b
@@ -232,7 +237,7 @@ class SmartiscanBackdrop @JvmOverloads constructor(
 
     private fun updateEffect() {
         dim.alpha = strength * MAX_DIM_ALPHA / 255f
-        val r = strength * MAX_BLUR_PX * shortSide() / 1080f / max(1f, pic.scaleX)
+        val r = strength * MAX_BLUR_PX * blurScale * shortSide() / 1080f / max(1f, pic.scaleX)
         pic.setRenderEffect(if (r >= 0.5f) RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP) else null)
     }
 
@@ -240,6 +245,8 @@ class SmartiscanBackdrop @JvmOverloads constructor(
         private const val TAG = "SmtRecentsBackdrop"
         val SNAPSHOT: Uri = Uri.parse("content://org.smartiscan.launcher.homesnapshot/home")
         const val MAX_BLUR_PX = 200f
+        /** RenderEffect radius per SurfaceFlinger radius (fitted against A11, see docs/rebuild/recents-p12.md). */
+        const val BLUR_SCALE = 0.78f
         const val MAX_DIM_ALPHA = 178f
         const val MAX_SWIPING = 100f
         const val B_MS = 160L
