@@ -1,0 +1,113 @@
+/*
+ * Smartiscan recents (P1.2): the A11 RecentsPsp look on top of the Launcher3 QuickStep fallback recents
+ * (RecentsActivity). Everything Smartiscan lives in this package; upstream classes only call the few entry
+ * points here, each guarded by [isEnabled] so that the switch off gives the unchanged Launcher3 recents.
+ */
+package org.smartiscan.recents
+
+import android.content.Context
+import android.database.ContentObserver
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import com.android.launcher3.DeviceProfile
+import com.android.launcher3.R
+import com.android.launcher3.util.DisplayController
+import com.android.launcher3.util.NavigationMode
+import com.android.quickstep.RecentsActivity
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+object SmartiscanRecents {
+    /** Settings.Secure switch: 1 (default) = Smartisan recents, 0 = stock Launcher3 recents. */
+    const val SETTING = "smartiscan_recents"
+
+    @Volatile private var cached: Boolean? = null
+    private var observing = false
+
+    /**
+     * Whether the Smartisan recents is on. Read once and then kept up to date by an observer, so it is cheap
+     * on the gesture path. When it changes, a created RecentsActivity is finished, so that its layout (chosen
+     * in onCreate) and the card geometry ([calculateTaskSize]) never disagree.
+     */
+    @JvmStatic
+    fun isEnabled(context: Context): Boolean {
+        cached?.let { return it }
+        val app = context.applicationContext
+        observe(app)
+        return read(app).also { cached = it }
+    }
+
+    private fun read(context: Context): Boolean =
+        Settings.Secure.getInt(context.contentResolver, SETTING, 1) == 1
+
+    @Synchronized
+    private fun observe(app: Context) {
+        if (observing) return
+        observing = true
+        val main = Handler(Looper.getMainLooper())
+        app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(SETTING), false,
+            object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) {
+                    val now = read(app)
+                    if (now == cached) return
+                    cached = now
+                    RecentsActivity.ACTIVITY_TRACKER.getCreatedContext<RecentsActivity>()?.finishAndRemoveTask()
+                }
+            })
+    }
+
+    /** The root layout of RecentsActivity. */
+    @JvmStatic
+    fun rootLayout(context: Context, stock: Int): Int =
+        if (isEnabled(context)) R.layout.smartiscan_recents_activity else stock
+
+    /**
+     * Smartisan design pixels (A11 draws for a 1080 px wide screen) to device pixels: design x short side / 1080
+     * (AGENTS 3). A11 RecentsPsp uses values-sw432dp (R2 and the 1080x2280 reference, 2.5 px per dp), so an A11
+     * value of N dp is N x 2.5 design pixels.
+     */
+    @JvmStatic
+    fun px(dp: DeviceProfile, design: Float): Float {
+        val p = dp.deviceProperties
+        return design * min(p.widthPx, p.heightPx) / 1080f
+    }
+
+    /** A11 dp (values-sw432dp) to device pixels. */
+    @JvmStatic
+    fun a11dp(dp: DeviceProfile, a11dp: Float): Float = px(dp, a11dp * 2.5f)
+
+    /**
+     * The card rect (A11 RecentsPsp values-sw432dp: card width = screen width - 2 x 84dp, 124dp from the top;
+     * height = width x (screen height - navigation bar) / screen width, A11 ActivitySwipeControl.init: the
+     * navigation bar counts only with the 3-button bar, the thumbnail leaves it out). Called from BaseContainerInterface.calculateTaskSize for the fallback
+     * recents only; the same rect is the end of the app-to-card animation, the resting layout and the start
+     * of the card-to-app launch. Returns false (stock geometry) when off, on tablets and in landscape.
+     */
+    @JvmStatic
+    fun calculateTaskSize(context: Context, dp: DeviceProfile, outRect: Rect): Boolean {
+        if (!isEnabled(context)) return false
+        val p = dp.deviceProperties
+        if (p.isTablet || p.widthPx > p.heightPx) return false
+        val left = a11dp(dp, CARD_SIDE_DP).roundToInt()
+        val top = a11dp(dp, CARD_TOP_DP).roundToInt()
+        val width = p.widthPx - 2 * left
+        val height = (width.toLong() * (p.heightPx - navBarHeight(context, dp)) / p.widthPx).toInt()
+        outRect.set(left, top, left + width, top + height)
+        return true
+    }
+
+    /** Height of the 3-button navigation bar, 0 in gesture navigation (A11 adds it under the strip and broom). */
+    @JvmStatic
+    fun navBarHeight(context: Context, dp: DeviceProfile): Int =
+        if (DisplayController.getNavigationMode(context) == NavigationMode.THREE_BUTTONS) dp.insets.bottom else 0
+
+    /** Gap between cards (A11 recents_page_spacing, 21.6dp). */
+    @JvmStatic
+    fun pageSpacing(dp: DeviceProfile): Int = a11dp(dp, PAGE_SPACING_DP).roundToInt()
+
+    const val CARD_SIDE_DP = 84f
+    const val CARD_TOP_DP = 124f
+    const val PAGE_SPACING_DP = 21.6f
+}

@@ -15,6 +15,7 @@
  */
 package com.android.quickstep;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static com.android.app.animation.Interpolators.ACCELERATE_2;
 import static com.android.app.animation.Interpolators.INSTANT;
 import static com.android.app.animation.Interpolators.LINEAR;
@@ -377,6 +378,11 @@ public abstract class BaseContainerInterface<STATE_TYPE extends BaseState<STATE_
 
     public final void calculateTaskSize(Context context, DeviceProfile dp, Rect outRect,
             RecentsPagedOrientationHandler orientationHandler) {
+        // Smartiscan: A11 RecentsPsp card rect for the fallback recents (P1.2)
+        if (((Object) this) instanceof FallbackActivityInterface
+                && SmartiscanRecents.calculateTaskSize(context, dp, outRect)) {
+            return;
+        }
         if (dp.getDeviceProperties().isTablet()) {
             calculateLargeTileSize(context, dp, outRect);
         } else {

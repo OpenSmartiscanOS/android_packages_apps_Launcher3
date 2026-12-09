@@ -15,6 +15,7 @@
  */
 package com.android.quickstep;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.os.Trace.TRACE_TAG_APP;
 import static android.view.RemoteAnimationTarget.MODE_CLOSING;
@@ -143,7 +144,8 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
                         systemUiProxy, RecentsModel.INSTANCE.get(this),
                         null /*activityBackCallback*/);
         // Setup root and child views
-        inflateRootView(R.layout.fallback_recents_activity);
+        // Smartiscan: the Smartisan recents layout when smartiscan_recents is on (P1.2)
+        inflateRootView(SmartiscanRecents.rootLayout(this, R.layout.fallback_recents_activity));
         LauncherRootView rootView = getRootView();
         mDragLayer = rootView.findViewById(R.id.drag_layer);
         mScrimView = rootView.findViewById(R.id.scrim_view);
