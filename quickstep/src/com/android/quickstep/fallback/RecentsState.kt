@@ -86,7 +86,9 @@ open class RecentsState(@JvmField val ordinal: Int, private val mFlags: Int) :
     /** For this state, what color scrim should be drawn behind overview. */
     fun getScrimColor(context: Context) =
         ScrimColors(
-            /* backgroundColor= */ if (hasFlag(FLAG_SCRIM))
+            // Smartiscan: the Smartisan recents draws its own background (P1.2)
+            /* backgroundColor= */ if (hasFlag(FLAG_SCRIM) &&
+                !org.smartiscan.recents.SmartiscanRecents.ownsBackground(context))
                 Themes.getAttrColor(context, R.attr.overviewScrimColor)
             else Color.TRANSPARENT,
             /* foregroundColor= */ Color.TRANSPARENT,

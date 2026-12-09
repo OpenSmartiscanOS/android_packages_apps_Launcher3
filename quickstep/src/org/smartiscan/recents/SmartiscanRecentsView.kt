@@ -12,6 +12,7 @@ import android.view.View
 import com.android.launcher3.R
 import com.android.quickstep.RecentsActivity
 import com.android.quickstep.fallback.FallbackRecentsView
+import com.android.quickstep.fallback.RecentsState
 import com.android.quickstep.views.TaskView
 import kotlin.math.PI
 import kotlin.math.abs
@@ -58,6 +59,16 @@ class SmartiscanRecentsView @JvmOverloads constructor(
     /** Horizontal offset of a card's centre from the screen centre, on screen. */
     fun smartiscanCardOffset(tv: TaskView): Float =
         tv.left + tv.translationX + tv.width / 2f - scrollX - width / 2f
+
+    override fun onStateTransitionStart(toState: RecentsState) {
+        super.onStateTransitionStart(toState)
+        if (!toState.isRecentsViewVisible()) SmartiscanBackdrop.get()?.onHidden()
+    }
+
+    override fun onStateTransitionComplete(finalState: RecentsState) {
+        super.onStateTransitionComplete(finalState)
+        if (finalState == RecentsState.DEFAULT) SmartiscanBackdrop.get()?.onShown()
+    }
 
     override fun setInsets(insets: Rect) {
         super.setInsets(insets)

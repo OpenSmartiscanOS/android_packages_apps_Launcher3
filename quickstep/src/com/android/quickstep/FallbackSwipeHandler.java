@@ -15,6 +15,7 @@
  */
 package com.android.quickstep;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
 import static android.content.Intent.EXTRA_COMPONENT_NAME;
 import static android.content.Intent.EXTRA_USER;
@@ -114,6 +115,9 @@ public class FallbackSwipeHandler extends
 
         mRunningOverHome = mGestureState.getRunningTask() != null
                 && mGestureState.getRunningTask().isHomeTask();
+        // Smartiscan: where the recents is opened from, for the background strength (P1.2)
+        SmartiscanRecents.onGestureStart(context, mRunningOverHome,
+                mGestureState.isHandlingAtomicEvent());
         if (mRunningOverHome) {
             runActionOnRemoteHandles(remoteTargetHandle ->
                     remoteTargetHandle.getTransformParams().setHomeBuilderProxy(
@@ -128,6 +132,15 @@ public class FallbackSwipeHandler extends
             // Full screen scale should be independent of remote target handle
             mMaxLauncherScale = 1 / mRemoteTargetHandles[0].getTaskViewSimulator()
                     .getFullScreenScale();
+        }
+    }
+
+    @Override
+    public void onCurrentShiftUpdated() {
+        super.onCurrentShiftUpdated();
+        // Smartiscan: background strength follows the finger on the desktop (P1.2)
+        if (mRunningOverHome) {
+            SmartiscanRecents.onHomeSwipe(mContext, mCurrentShift.value * mTransitionDragLength);
         }
     }
 

@@ -115,11 +115,42 @@ object SmartiscanRecents {
      */
     @JvmStatic
     fun taskCornerRadius(context: Context): Float {
-        if (!isEnabled(context)) return -1f
-        if (OverviewComponentObserver.INSTANCE.get(context).isHomeAndOverviewSame) return -1f
+        if (!inUse(context)) return -1f
         val m = context.resources.displayMetrics
         return CARD_CORNER_DP * 2.5f * min(m.widthPixels, m.heightPixels) / 1080f
     }
+
+    /** Where the current/last recents was opened from (A11 background strength, SmartiscanBackdrop). */
+    @Volatile var entry = SmartiscanBackdrop.Entry.APP
+        private set
+
+    /** A swipe or recents key starts (FallbackSwipeHandler constructor). */
+    @JvmStatic
+    fun onGestureStart(context: Context, overHome: Boolean, atomic: Boolean) {
+        if (!isEnabled(context)) return
+        entry = when {
+            !overHome -> SmartiscanBackdrop.Entry.APP
+            atomic -> SmartiscanBackdrop.Entry.KEY_HOME
+            else -> SmartiscanBackdrop.Entry.SWIPE_HOME
+        }
+        SmartiscanBackdrop.get()?.onEntry(entry)
+    }
+
+    /** Swipe up on the desktop, [travel] = upward travel in px (FallbackSwipeHandler.onCurrentShiftUpdated). */
+    @JvmStatic
+    fun onHomeSwipe(context: Context, travel: Float) {
+        if (!isEnabled(context)) return
+        SmartiscanBackdrop.get()?.onSwipe(travel)
+    }
+
+    /** On, and Launcher3 is the recents of another home app (our launcher): the Smartisan look applies. */
+    @JvmStatic
+    fun inUse(context: Context): Boolean =
+        isEnabled(context) && !OverviewComponentObserver.INSTANCE.get(context).isHomeAndOverviewSame
+
+    /** No overview scrim: SmartiscanBackdrop is the background (RecentsState.getScrimColor). */
+    @JvmStatic
+    fun ownsBackground(context: Context): Boolean = inUse(context)
 
     /** Gap between cards (A11 recents_page_spacing, 21.6dp). */
     @JvmStatic

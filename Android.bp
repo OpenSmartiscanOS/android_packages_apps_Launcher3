@@ -683,6 +683,8 @@ android_app {
     additional_manifests: [
         "quickstep/AndroidManifest-launcher.xml",
         "AndroidManifest-common.xml",
+        // Smartiscan: permissions of the Smartisan recents (P1.2)
+        "quickstep/smartiscan/AndroidManifest-smartiscan.xml",
     ],
 
     manifest: "quickstep/AndroidManifest.xml",

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smartiscan recents (P1.2): permissions of the Smartisan recents, merged into Launcher3QuickStep. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.android.launcher3">
+    <!-- the desktop picture of the Smartiscan launcher, drawn blurred behind the cards -->
+    <uses-permission android:name="org.smartiscan.permission.HOME_SNAPSHOT" />
+</manifest>

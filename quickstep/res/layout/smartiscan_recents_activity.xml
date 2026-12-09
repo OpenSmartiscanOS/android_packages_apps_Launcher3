@@ -22,6 +22,12 @@
         android:layout_height="match_parent"
         android:clipChildren="false">
 
+        <!-- the blurred desktop behind the cards (A11 RecentsBackground) -->
+        <org.smartiscan.recents.SmartiscanBackdrop
+            android:id="@+id/smartiscan_recents_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
         <com.android.launcher3.views.ScrimView
             android:layout_width="match_parent"
             android:layout_height="match_parent"
