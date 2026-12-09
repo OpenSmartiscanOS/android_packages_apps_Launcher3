@@ -145,7 +145,10 @@ class SmartiscanBackdrop @JvmOverloads constructor(
         val d = rampValue
         swipeA = 0.6f * min(d, MAX_SWIPING) / MAX_SWIPING
         val wantB = if (d > MAX_SWIPING) 0.4f else 0f
-        if (bAnim == null && swipeB != wantB || bAnim != null && bTarget != wantB) animateB(wantB)
+        if (bAnim == null && swipeB != wantB || bAnim != null && bTarget != wantB) {
+            animateB(wantB)
+            SmartiscanRecents.panel()?.onHomeSwipeContent(wantB > 0f)
+        }
         strength = swipeA + swipeB
     }
 

@@ -134,7 +134,13 @@ object SmartiscanRecents {
             else -> SmartiscanBackdrop.Entry.SWIPE_HOME
         }
         SmartiscanBackdrop.get()?.onEntry(entry)
+        panel()?.onSmartiscanEntry(entry)
     }
+
+    /** The Smartisan panel of the created recents activity, if any. */
+    @JvmStatic
+    fun panel(): SmartiscanRecentsView? =
+        RecentsActivity.ACTIVITY_TRACKER.getCreatedContext<RecentsActivity>()?.getOverviewPanel() as? SmartiscanRecentsView
 
     /** Swipe up on the desktop, [travel] = upward travel in px (FallbackSwipeHandler.onCurrentShiftUpdated). */
     @JvmStatic
@@ -159,6 +165,16 @@ object SmartiscanRecents {
     const val CARD_SIDE_DP = 84f
     const val CARD_TOP_DP = 124f
     const val PAGE_SPACING_DP = 21.6f
+
+    /** A11 PathInterpolator(0.25, 0.1, 0.25, 1) (CSS ease), used all over RecentsPsp. */
+    @JvmField val EASE = android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+
+    /** A11 design px (1080 wide) to device px. */
+    @JvmStatic
+    fun designPx(context: Context, v: Float): Float {
+        val m = context.resources.displayMetrics
+        return v * min(m.widthPixels, m.heightPixels) / 1080f
+    }
     const val CARD_CORNER_DP = 26.4f
 
     /** A11 TaskView: neighbours darken by 40% at the full curve. */

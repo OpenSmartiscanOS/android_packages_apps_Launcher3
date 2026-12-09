@@ -54,6 +54,7 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
     init {
         addView(strip)
         addView(broom)
+        broom.setOnClickListener { panel?.clearAll() }
         empty.addView(emptyImage)
         empty.addView(emptyTitle)
         empty.addView(emptyDesc)
@@ -119,13 +120,66 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
     /** The task list changed: no tasks = empty state, no strip, no broom (A11 RecentsView.updateEmptyMessage). */
     fun onTasksChanged() {
         val count = panel?.smartiscanTaskViews()?.count() ?: 0
-        empty.visibility = if (count == 0) VISIBLE else GONE
+        empty.visibility = if (count == 0 && !clearing) VISIBLE else GONE
         strip.visibility = if (count == 0) INVISIBLE else VISIBLE
         broom.visibility = if (count == 0) INVISIBLE else VISIBLE
         strip.onTasksChanged()
     }
 
     fun onCardsMoved() = strip.invalidate()
+
+    /** Before an entry: strip below its place, broom at scale 0 (A11 hideAllTask). */
+    fun hideForEntry() {
+        strip.animate().cancel(); broom.animate().cancel()
+        strip.translationY = a11dp(STRIP_DP); strip.alpha = 1f
+        broom.scaleX = 0f; broom.scaleY = 0f; broom.alpha = 1f
+    }
+
+    /** A11 showIconsIndicator (up from 72dp, 300 ms) and showClearAllButton (scale 0 -> 1, 260 ms). */
+    fun showForEntry() {
+        strip.animate().translationY(0f).alpha(1f).setDuration(300)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
+        broom.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
+    }
+
+    /** Desktop swipe back under 100 px: A11 hideIconsIndicator / hideClearAllButton (260 ms). */
+    fun hideForEntryAnimated() {
+        strip.animate().translationY(a11dp(STRIP_DP)).setDuration(260).start()
+        broom.animate().scaleX(0f).scaleY(0f).setDuration(260).setInterpolator(SmartiscanRecents.EASE).start()
+    }
+
+    /** A11 hideWithAnimation: strip 72dp down and out, broom shrinks (260 ms); empty state at once. */
+    fun hideAnimation(): List<android.animation.Animator> {
+        empty.alpha = 0f
+        val down = a11dp(STRIP_DP)
+        return listOf(
+            android.animation.ObjectAnimator.ofPropertyValuesHolder(strip,
+                android.animation.PropertyValuesHolder.ofFloat(TRANSLATION_Y, strip.translationY, down),
+                android.animation.PropertyValuesHolder.ofFloat(ALPHA, strip.alpha, 0f)).setDuration(260),
+            android.animation.ObjectAnimator.ofPropertyValuesHolder(broom,
+                android.animation.PropertyValuesHolder.ofFloat(SCALE_X, broom.scaleX, 0f),
+                android.animation.PropertyValuesHolder.ofFloat(SCALE_Y, broom.scaleY, 0f),
+                android.animation.PropertyValuesHolder.ofFloat(ALPHA, broom.alpha, 0f)).setDuration(260)
+                .apply { interpolator = SmartiscanRecents.EASE },
+        )
+    }
+
+    fun resetAfterHide() {
+        for (v in listOf(strip, broom, empty)) {
+            v.translationY = 0f; v.alpha = 1f; v.scaleX = 1f; v.scaleY = 1f
+        }
+        clearing = false
+        onTasksChanged()
+    }
+
+    /** The broom started: no empty state while the cards go (A11 setBlankViewVisible(false)). */
+    fun onClearAllStarted() {
+        clearing = true
+        empty.visibility = GONE
+    }
+
+    private var clearing = false
 
     /**
      * A11 IconsIndicator: the app icons in card order (newest on the right), the icon of the centred card in
@@ -173,19 +227,26 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
             val pageDistance = p.smartiscanPageDistance().takeIf { it > 0 } ?: return
             val center = width / 2f
             val top = ((height - size) / 2f).roundToInt()
+            // A11 IconsIndicator.updateTaskDismissAnimationAnimation: the dismissed icon shrinks and fades by
+            // (1 - progress); past half way the others slide one icon over at twice the speed
+            val dp = p.dismissProgress
+            val slide = ((dp - 0.5f) * 2f).coerceIn(0f, 1f) * iconDistance
             for (tv in p.smartiscanTaskViews()) {
                 val task = task(tv) ?: continue
                 val icon = icons[task.key.id] ?: task.icon ?: continue
-                val offset = p.smartiscanCardOffset(tv)
+                val offset = p.smartiscanCardRestOffset(tv)
                 val d = min(1f, abs(offset) / pageDistance)
                 val c = (-cos(PI * d) / 2 + 0.5).toFloat()
-                val scale = 1f - ICON_SCALE_DOWN * c
-                val x = center + offset * iconDistance / pageDistance
+                val dismissed = task.key.id == p.dismissTaskId
+                var scale = 1f - ICON_SCALE_DOWN * c
+                if (dismissed) scale *= 1f - dp
+                val diff = p.smartiscanDismissDiff(tv)
+                val x = center + offset * iconDistance / pageDistance + (if (diff != 0) Math.signum(diff.toFloat()) * slide else 0f)
                 if (x + size < 0 || x - size > width) continue
                 val half = size * scale / 2f
                 icon.setBounds((x - half).roundToInt(), (top + size / 2f - half).roundToInt(),
                     (x + half).roundToInt(), (top + size / 2f + half).roundToInt())
-                icon.alpha = ((1f - ICON_FADE * c) * 255).roundToInt()
+                icon.alpha = ((1f - ICON_FADE * c) * (if (dismissed) 1f - dp else 1f) * 255).roundToInt()
                 // A11 IconView.onDraw draws the icon twice (alpha per draw, hasOverlappingRendering false):
                 // a neighbour at alpha 0.4 shows about 64% opaque. Kept for the same look.
                 icon.draw(canvas)

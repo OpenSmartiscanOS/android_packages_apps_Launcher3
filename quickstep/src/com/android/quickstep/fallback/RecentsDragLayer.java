@@ -15,6 +15,9 @@
  */
 package com.android.quickstep.fallback;
 
+import com.android.quickstep.RecentsActivity;
+import org.smartiscan.recents.SmartiscanTaskTouchController;
+import org.smartiscan.recents.SmartiscanRecents;
 import static com.android.launcher3.Flags.enableExpressiveDismissTaskMotion;
 import static com.android.quickstep.fallback.RecentsState.MODAL_TASK;
 
@@ -57,6 +60,15 @@ public class RecentsDragLayer<T extends Context & RecentsViewContainer
     @Override
     public void recreateControllers() {
         super.recreateControllers();
+        // Smartiscan: A11 card gestures (swipe up to remove, pull down to lock) in the Smartisan recents
+        if (mContainer instanceof RecentsActivity
+                && SmartiscanRecents.inUse((RecentsActivity) mContainer)) {
+            mControllers = new TouchController[]{
+                    new SmartiscanTaskTouchController((RecentsActivity) mContainer),
+                    new FallbackNavBarTouchController(mContainer)
+            };
+            return;
+        }
         mControllers = enableExpressiveDismissTaskMotion()
                 ? new TouchController[]{
                         new TaskViewLaunchTouchController<>(mContainer,
