@@ -15,6 +15,7 @@ import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.NavigationMode
+import com.android.quickstep.OverviewComponentObserver
 import com.android.quickstep.RecentsActivity
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -103,6 +104,23 @@ object SmartiscanRecents {
     fun navBarHeight(context: Context, dp: DeviceProfile): Int =
         if (DisplayController.getNavigationMode(context) == NavigationMode.THREE_BUTTONS) dp.insets.bottom else 0
 
+    /** The card layout of the task view pool: the Smartisan card in the Smartisan panel only. */
+    @JvmStatic
+    fun taskLayout(recentsView: Any, stock: Int): Int =
+        if (recentsView is SmartiscanRecentsView) R.layout.smartiscan_task else stock
+
+    /**
+     * Card corner radius (A11 task_corner_radius, values-sw432dp 26.4dp), or -1 for the stock one. Only when
+     * our recents is in use: on and the home app is not Launcher3 itself.
+     */
+    @JvmStatic
+    fun taskCornerRadius(context: Context): Float {
+        if (!isEnabled(context)) return -1f
+        if (OverviewComponentObserver.INSTANCE.get(context).isHomeAndOverviewSame) return -1f
+        val m = context.resources.displayMetrics
+        return CARD_CORNER_DP * 2.5f * min(m.widthPixels, m.heightPixels) / 1080f
+    }
+
     /** Gap between cards (A11 recents_page_spacing, 21.6dp). */
     @JvmStatic
     fun pageSpacing(dp: DeviceProfile): Int = a11dp(dp, PAGE_SPACING_DP).roundToInt()
@@ -110,4 +128,8 @@ object SmartiscanRecents {
     const val CARD_SIDE_DP = 84f
     const val CARD_TOP_DP = 124f
     const val PAGE_SPACING_DP = 21.6f
+    const val CARD_CORNER_DP = 26.4f
+
+    /** A11 TaskView: neighbours darken by 40% at the full curve. */
+    const val MAX_PAGE_SCRIM_ALPHA = 0.4f
 }

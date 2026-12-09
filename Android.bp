@@ -580,6 +580,8 @@ android_library {
         "go/quickstep/src/**/*.java",
         "go/quickstep/src/**/*.kt",
     ],
+    // Smartiscan: the Smartisan recents reads theme keys (P1.2)
+    libs: ["org.smartiscan.sdk.stubs.system"],
     resource_dirs: [
         "go/quickstep/res",
     ],
@@ -624,6 +626,8 @@ android_library {
     resource_dirs: [],
     libs: [
         "framework-statsd.stubs.module_lib",
+        // Smartiscan: the Smartisan recents reads theme keys (P1.2)
+        "org.smartiscan.sdk.stubs.system",
     ],
     // Note the ordering here is important when it comes to resource
     // overriding. We want the most specific resource overrides defined
@@ -648,6 +652,8 @@ android_library {
 android_app {
     name: "Launcher3QuickStep",
     static_libs: ["Launcher3QuickStepLib"],
+    // Smartiscan: theme keys of the Smartisan recents (P1.2); the library manifest makes it required
+    uses_libs: ["org.smartiscan.sdk"],
     optimize: {
         proguard_flags_files: [":launcher-proguard-rules"],
         enabled: true,

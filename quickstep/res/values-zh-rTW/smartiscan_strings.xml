@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smartiscan_recents_no_task">暫無任務</string>
+    <string name="smartiscan_recents_no_task_desc">最近使用的任務將會出現在這裡</string>
+</resources>

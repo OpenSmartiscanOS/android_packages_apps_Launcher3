@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Smartiscan recents (P1.2), A11 RecentsPsp strings -->
+<resources>
+    <string name="smartiscan_recents_no_task">No tasks</string>
+    <string name="smartiscan_recents_no_task_desc">Recently used tasks will appear here</string>
+</resources>

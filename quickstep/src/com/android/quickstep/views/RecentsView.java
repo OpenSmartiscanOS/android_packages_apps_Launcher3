@@ -16,6 +16,7 @@
 
 package com.android.quickstep.views;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN;
 import static android.os.Trace.traceBegin;
@@ -965,7 +966,9 @@ public abstract class RecentsView<
                     mDesktopVisibilityController.getCanCreateDesks());
         }
 
-        mTaskViewPool = new ViewPool<>(context, this, R.layout.task, 20 /* max size */,
+        // Smartiscan: the Smartisan card in the Smartisan recents (P1.2)
+        mTaskViewPool = new ViewPool<>(context, this,
+                SmartiscanRecents.taskLayout(this, R.layout.task), 20 /* max size */,
                 10 /* initial size */);
         int groupedViewPoolInitialSize = enableRefactorTaskThumbnail() ? 2 : 10;
         mGroupedTaskViewPool = new ViewPool<>(context, this,

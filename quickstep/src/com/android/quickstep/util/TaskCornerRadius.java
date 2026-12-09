@@ -15,6 +15,7 @@
  */
 package com.android.quickstep.util;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static com.android.systemui.shared.system.QuickStepContract.supportsRoundedCornersOnWindows;
 
 import android.content.Context;
@@ -26,6 +27,9 @@ import com.android.launcher3.util.Themes;
 public class TaskCornerRadius {
 
     public static float get(Context context) {
+        // Smartiscan: A11 RecentsPsp card corner (P1.2)
+        float smartiscan = SmartiscanRecents.taskCornerRadius(context);
+        if (smartiscan >= 0) return smartiscan;
         Resources resources = context.getResources();
         if (!supportsRoundedCornersOnWindows(resources)) {
             return resources.getDimension(R.dimen.task_corner_radius_small);
