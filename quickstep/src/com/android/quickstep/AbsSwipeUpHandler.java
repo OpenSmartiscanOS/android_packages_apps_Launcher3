@@ -1380,6 +1380,19 @@ public abstract class AbsSwipeUpHandler<
             return endTarget;
         }
 
+        // Smartiscan: the A11 release rules for the Smartisan recents (P1.2)
+        GestureEndTarget smartiscanTarget = isCancel ? null
+                : calculateSmartiscanEndTarget(velocityPxPerMs);
+        if (smartiscanTarget != null) {
+            if (mDeviceState.isOverviewDisabled() && smartiscanTarget == RECENTS) {
+                smartiscanTarget = LAST_TASK;
+            }
+            ActiveGestureProtoLogProxy.logCalculateEndTargetResultAndReason(
+                    smartiscanTarget.toString(),
+                    new ActiveGestureLog.CompoundString("Smartiscan A11 rules"));
+            return smartiscanTarget;
+        }
+
         GestureEndTarget endTarget;
         ActiveGestureLog.CompoundString potentialReason =
                 ActiveGestureLog.CompoundString.newEmptyString();
@@ -1432,6 +1445,11 @@ public abstract class AbsSwipeUpHandler<
         ActiveGestureProtoLogProxy.logCalculateEndTargetResultAndReason(
                 endTarget.toString(), potentialReason);
         return endTarget;
+    }
+
+    /** Smartiscan: an end target that replaces the stock rules, or null (P1.2). */
+    protected GestureEndTarget calculateSmartiscanEndTarget(PointF velocityPxPerMs) {
+        return null;
     }
 
     @VisibleForTesting

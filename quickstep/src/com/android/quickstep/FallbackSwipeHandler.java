@@ -99,6 +99,8 @@ public class FallbackSwipeHandler extends
 
     private FallbackHomeAnimationFactory mActiveAnimationFactory;
     private final boolean mRunningOverHome;
+    // Smartiscan: A11 drag state and release rules, swipe from an app (P1.2)
+    private final org.smartiscan.recents.SmartiscanSwipeEnd mSmartiscanSwipeEnd;
 
     private final Matrix mTmpMatrix = new Matrix();
     private float mMaxLauncherScale = 1;
@@ -115,9 +117,11 @@ public class FallbackSwipeHandler extends
 
         mRunningOverHome = mGestureState.getRunningTask() != null
                 && mGestureState.getRunningTask().isHomeTask();
+        mSmartiscanSwipeEnd = new org.smartiscan.recents.SmartiscanSwipeEnd(context);
         // Smartiscan: where the recents is opened from, for the background strength (P1.2)
         SmartiscanRecents.onGestureStart(context, mRunningOverHome,
-                mGestureState.isHandlingAtomicEvent());
+                mGestureState.isHandlingAtomicEvent(), mGestureState.getRunningTask() != null
+                        ? mGestureState.getRunningTask().getPackageName() : null);
         if (mRunningOverHome) {
             runActionOnRemoteHandles(remoteTargetHandle ->
                     remoteTargetHandle.getTransformParams().setHomeBuilderProxy(
@@ -133,6 +137,19 @@ public class FallbackSwipeHandler extends
             mMaxLauncherScale = 1 / mRemoteTargetHandles[0].getTaskViewSimulator()
                     .getFullScreenScale();
         }
+    }
+
+    @Override
+    public void updateDisplacement(float displacement) {
+        super.updateDisplacement(displacement);
+        mSmartiscanSwipeEnd.onDisplacement(mCurrentDisplacement);
+    }
+
+    @Override
+    protected GestureState.GestureEndTarget calculateSmartiscanEndTarget(
+            android.graphics.PointF velocityPxPerMs) {
+        return mRunningOverHome || mGestureState.isHandlingAtomicEvent() ? null
+                : mSmartiscanSwipeEnd.endTarget(velocityPxPerMs, getHomeTarget());
     }
 
     @Override
@@ -279,6 +296,16 @@ public class FallbackSwipeHandler extends
         private final long mDuration;
 
         private RectFSpringAnim mSpringAnim;
+        // Smartiscan: the home app sent an icon to land in (P1.2)
+        private boolean mHasIconPosition;
+
+        @Override
+        protected float getWindowAlpha(float progress) {
+            // Smartiscan: A11 fade into the icon (P1.2)
+            float a = SmartiscanRecents.homeWindowAlpha(mContext, progress, mHasIconPosition);
+            return a >= 0 ? a : super.getWindowAlpha(progress);
+        }
+
         FallbackHomeAnimationFactory(long duration) {
             mDuration = duration;
 
@@ -308,7 +335,14 @@ public class FallbackSwipeHandler extends
         @Override
         public RectF getWindowTargetRect() {
             if (mTargetRect.isEmpty()) {
-                mTargetRect.set(super.getWindowTargetRect());
+                // Smartiscan: the icon our desktop reported when the swipe started (P1.2)
+                RectF icon = SmartiscanRecents.homeIconRect(mContext);
+                if (icon != null) {
+                    mTargetRect.set(icon);
+                    mHasIconPosition = true;
+                } else {
+                    mTargetRect.set(super.getWindowTargetRect());
+                }
             }
             return mTargetRect;
         }
@@ -354,6 +388,10 @@ public class FallbackSwipeHandler extends
 
         @Override
         public void playAtomicAnimation(float velocity) {
+            // Smartiscan: the background clears as the window flies home (A11, P1.2)
+            if (!mRunningOverHome) {
+                SmartiscanRecents.onHomeFlyStart(mContext, mHasIconPosition);
+            }
             ObjectAnimator alphaAnim = mHomeAlpha.animateToValue(mHomeAlpha.value, 1);
             alphaAnim.setDuration(mDuration).setInterpolator(ACCELERATE);
             alphaAnim.start();
@@ -399,6 +437,7 @@ public class FallbackSwipeHandler extends
                 Bundle data = msg.getData();
                 RectF position = data.getParcelable(EXTRA_ICON_POSITION);
                 if (!position.isEmpty()) {
+                    mHasIconPosition = true;
                     mSurfaceControl = data.getParcelable(EXTRA_ICON_SURFACE);
                     mTargetRect.set(position);
                     if (mSpringAnim != null) {

@@ -184,6 +184,23 @@ class SmartiscanBackdrop @JvmOverloads constructor(
         animateTo(0f, 0L)
     }
 
+    /**
+     * Swipe from an app to the desktop (A11 doingSwipeUpToHomeAnimation): the background goes 1 -> 0 in 350 ms,
+     * as 1 - bezier(t) (P 0, 0.5, 1, 1) when the window flies into its icon, else 1 - FAST_IN_SLOW_OUT(t).
+     */
+    fun onHomeFly(hasIcon: Boolean) {
+        if (strength <= 0f) return
+        cancelAnims()
+        val from = strength
+        showAnim = ValueAnimator.ofFloat(0f, 1f).setDuration(HOME_FLY_MS).apply {
+            interpolator = if (hasIcon) android.animation.TimeInterpolator { t ->
+                1.5f * t * (1 - t) * (1 - t) + 3 * (1 - t) * t * t + t * t * t
+            } else FAST_IN_SLOW_OUT
+            addUpdateListener { strength = from * (1 - it.animatedValue as Float) }
+            start()
+        }
+    }
+
     private fun animateTo(to: Float, delay: Long) {
         cancelAnims()
         showAnim = ValueAnimator.ofFloat(strength, to).setDuration(SHOW_MS).apply {
@@ -244,6 +261,7 @@ class SmartiscanBackdrop @JvmOverloads constructor(
     companion object {
         private const val TAG = "SmtRecentsBackdrop"
         val SNAPSHOT: Uri = Uri.parse("content://org.smartiscan.launcher.homesnapshot/home")
+        val SNAPSHOT_AUTHORITY_URI: Uri = Uri.parse("content://org.smartiscan.launcher.homesnapshot")
         const val MAX_BLUR_PX = 200f
         /** RenderEffect radius per SurfaceFlinger radius (fitted against A11, see docs/rebuild/recents-p12.md). */
         const val BLUR_SCALE = 0.78f
@@ -253,6 +271,8 @@ class SmartiscanBackdrop @JvmOverloads constructor(
         const val SHOW_MS = 300L
         const val CARDS_FADE_MS = 300L
         const val DISPLACEMENT_RAMP_MS = 200L
+        const val HOME_FLY_MS = 350L
+        private val FAST_IN_SLOW_OUT = android.view.animation.PathInterpolator(0f, 0.66f, 0.5f, 1f)
 
         private var current: WeakReference<SmartiscanBackdrop>? = null
 

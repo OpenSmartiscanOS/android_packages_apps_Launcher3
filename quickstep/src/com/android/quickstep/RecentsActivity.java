@@ -309,8 +309,10 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
         final LauncherAnimationRunner wrapper = new LauncherAnimationRunner(
                 mUiHandler, mActivityLaunchAnimationRunner, true /* startAtFrontOfQueue */);
         final ActivityOptions options = ActivityOptions.makeRemoteAnimation(
-                new RemoteAnimationAdapter(wrapper, RECENTS_LAUNCH_DURATION,
-                        RECENTS_LAUNCH_DURATION - STATUS_BAR_TRANSITION_DURATION
+                new RemoteAnimationAdapter(wrapper,
+                        SmartiscanRecents.launchDuration(this, RECENTS_LAUNCH_DURATION),
+                        SmartiscanRecents.launchDuration(this, RECENTS_LAUNCH_DURATION)
+                                - STATUS_BAR_TRANSITION_DURATION
                                 - STATUS_BAR_TRANSITION_PRE_DELAY),
                 new RemoteTransition(wrapper.toRemoteTransition(), getIApplicationThread(),
                         "LaunchFromRecents"));
@@ -337,7 +339,9 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
             RemoteAnimationTarget[] nonAppTargets) {
         AnimatorSet target = new AnimatorSet();
         boolean activityClosing = taskIsATargetWithMode(appTargets, getTaskId(), MODE_CLOSING);
-        PendingAnimation pa = new PendingAnimation(RECENTS_LAUNCH_DURATION);
+        // Smartiscan: A11 RecentsPsp launch is 300 ms (P1.2)
+        final int launchDuration = SmartiscanRecents.launchDuration(this, RECENTS_LAUNCH_DURATION);
+        PendingAnimation pa = new PendingAnimation(launchDuration);
         createRecentsWindowAnimator(recentsView, taskView, !activityClosing, appTargets,
                 wallpaperTargets, nonAppTargets, /* depthController= */ null,
                 /* transitionInfo= */ null, /* appearedTaskId= */ INVALID_TASK_ID, pa);
@@ -348,7 +352,7 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
             Animator adjacentAnimation = mFallbackRecentsView
                     .createAdjacentPageAnimForTaskLaunch(taskView);
             adjacentAnimation.setInterpolator(Interpolators.TOUCH_RESPONSE);
-            adjacentAnimation.setDuration(RECENTS_LAUNCH_DURATION);
+            adjacentAnimation.setDuration(launchDuration);
             adjacentAnimation.addListener(resetStateListener());
             target.play(adjacentAnimation);
         }

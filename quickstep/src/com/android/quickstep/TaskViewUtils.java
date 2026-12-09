@@ -15,6 +15,7 @@
  */
 package com.android.quickstep;
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static android.app.ActivityTaskManager.INVALID_TASK_ID;
 import static android.view.RemoteAnimationTarget.MODE_CLOSING;
 import static android.view.RemoteAnimationTarget.MODE_OPENING;
@@ -279,6 +280,8 @@ public final class TaskViewUtils {
                     Arrays.asList(remoteTargetHandles), dp, recentsView, taskView, out);
         }
 
+        // Smartiscan: A11 launch from the Smartisan recents (app fades in, strip and broom go) (P1.2)
+        SmartiscanRecents.onLaunchWindowAnimator(recentsView, taskView, remoteTargetHandles, out);
         for (RemoteTargetHandle targetHandle : remoteTargetHandles) {
             TaskViewSimulator tvsLocal = targetHandle.getTaskViewSimulator();
             out.setFloat(tvsLocal.fullScreenProgress,
@@ -361,11 +364,15 @@ public final class TaskViewUtils {
         }
 
         int taskIndex = recentsView.indexOfChild(taskView);
+        // Smartiscan: in A11 the card always follows the window (P1.2)
         boolean parallaxCenterAndAdjacentTask =
-                !dp.getDeviceProperties().isTablet() && taskIndex != recentsView.getCurrentPage();
+                !dp.getDeviceProperties().isTablet() && (taskIndex != recentsView.getCurrentPage()
+                        || SmartiscanRecents.inUse(recentsView.getContext()));
         if (!skipViewChanges && parallaxCenterAndAdjacentTask && topMostSimulators != null
                 && topMostSimulators.length > 0) {
-            out.addFloat(taskView, VIEW_ALPHA, 1, 0, clampToProgress(LINEAR, 0.2f, 0.4f));
+            // Smartiscan: A11 fades the card out in the last 100 ms of 300 (P1.2)
+            out.addFloat(taskView, VIEW_ALPHA, 1, 0, SmartiscanRecents.inUse(recentsView.getContext())
+                    ? clampToProgress(LINEAR, 2f / 3f, 1f) : clampToProgress(LINEAR, 0.2f, 0.4f));
 
             RemoteTargetHandle[] simulatorCopies = topMostSimulators;
             for (RemoteTargetHandle handle : simulatorCopies) {
@@ -656,7 +663,10 @@ public final class TaskViewUtils {
             Log.w(TAG, "composeRecentsLaunchAnimator - no TaskView to launch");
             return;
         }
-        PendingAnimation pa = new PendingAnimation(RECENTS_LAUNCH_DURATION);
+        // Smartiscan: A11 RecentsPsp launch is 300 ms (P1.2)
+        final int launchDuration =
+                SmartiscanRecents.launchDuration(recentsView.getContext(), RECENTS_LAUNCH_DURATION);
+        PendingAnimation pa = new PendingAnimation(launchDuration);
         createRecentsWindowAnimator(recentsView, taskView, skipLauncherChanges, appTargets,
                 wallpaperTargets, nonAppTargets, depthController, transitionInfo,
                 appearedTaskId, pa);
@@ -690,7 +700,7 @@ public final class TaskViewUtils {
             }
             launcherAnim = recentsView.createAdjacentPageAnimForTaskLaunch(taskView);
             launcherAnim.setInterpolator(Interpolators.TOUCH_RESPONSE);
-            launcherAnim.setDuration(RECENTS_LAUNCH_DURATION);
+            launcherAnim.setDuration(launchDuration);
 
             windowAnimEndListener = new AnimationSuccessListener() {
                 @Override

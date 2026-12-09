@@ -396,6 +396,57 @@ class SmartiscanRecentsView @JvmOverloads constructor(
         snapToPage(target, if (d == 1) 200 else d * 100)
     }
 
+    /**
+     * A11 launch of a card in our window: the card grows from its place to the full screen (above the 3-button
+     * bar), 300 ms TOUCH_RESPONSE, while the neighbours are pushed out (stock createAdjacentPageAnimForTaskLaunch)
+     * and strip and broom go (260 ms). [then] runs at the end with the card covering the screen.
+     */
+    fun playSmartiscanLaunch(tv: TaskView, then: () -> Unit) {
+        if (hiding != null) return
+        val loc = IntArray(2)
+        tv.getLocationInWindow(loc)
+        val cardW = tv.width * tv.scaleX
+        val cardH = tv.height * tv.scaleY
+        val screenW = width.toFloat()
+        val screenH = (height - SmartiscanRecents.navBarHeight(context, mContainer.deviceProfile)).toFloat()
+        val scale = screenW / cardW
+        val dx = screenW / 2f - (loc[0] + cardW / 2f)
+        val dy = screenH / 2f - (loc[1] + cardH / 2f)
+        tv.translationZ = 1f
+        val grow = android.animation.ObjectAnimator.ofPropertyValuesHolder(tv,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, tv.scaleX, tv.scaleX * scale),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, tv.scaleY, tv.scaleY * scale),
+            android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_X, tv.translationX, tv.translationX + dx),
+            android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, tv.translationY, tv.translationY + dy))
+        val set = android.animation.AnimatorSet()
+        val list = arrayListOf<android.animation.Animator>(grow, createAdjacentPageAnimForTaskLaunch(tv))
+        chrome?.hideAnimation()?.let { list += it }
+        set.playTogether(list)
+        set.duration = SmartiscanRecents.LAUNCH_MS.toLong()
+        set.interpolator = com.android.app.animation.Interpolators.TOUCH_RESPONSE
+        set.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: android.animation.Animator) {
+                hiding = null
+                then()
+            }
+        })
+        hiding = set
+        set.start()
+    }
+
+    /** After a launch (or a failed one): everything back at rest for the next time. */
+    fun resetAfterSmartiscanLaunch() {
+        for (tv in smartiscanTaskViews()) { tv.scaleX = 1f; tv.scaleY = 1f }
+        resetTaskVisuals()
+        resetSmartiscanExit()
+    }
+
+    /** Opening a task: A11 hideIconsIndicator / hideClearAllButton (260 ms) alongside the launch. */
+    fun onLaunchAnimation(out: PendingAnimation) {
+        chrome?.hideAnimation()?.forEach { out.add(it) }
+        out.addEndListener { post { resetSmartiscanExit() } }
+    }
+
     // ---------------------------------------------------------------- lock (A11 pin), UI only until P5.1
 
     fun togglePin(tv: SmartiscanTaskView) {

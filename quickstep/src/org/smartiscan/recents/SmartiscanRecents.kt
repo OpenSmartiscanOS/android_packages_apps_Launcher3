@@ -124,10 +124,33 @@ object SmartiscanRecents {
     @Volatile var entry = SmartiscanBackdrop.Entry.APP
         private set
 
+    @Volatile private var iconRect: android.graphics.RectF? = null
+
+    /**
+     * Where the app's icon is on our desktop, asked when a swipe starts in that app (background thread); the home
+     * animation flies into it (SmartiscanLauncher HomeSnapshotProvider "icon_rect").
+     */
+    @JvmStatic
+    fun homeIconRect(context: Context): android.graphics.RectF? = if (inUse(context)) iconRect else null
+
+    private fun fetchIconRect(context: Context, pkg: String) {
+        val app = context.applicationContext
+        com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR.execute {
+            iconRect = try {
+                app.contentResolver.call(SmartiscanBackdrop.SNAPSHOT_AUTHORITY_URI, "icon_rect", pkg, null)
+                    ?.let { b -> @Suppress("DEPRECATION") b.getParcelable<android.graphics.RectF>("rect") }
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
     /** A swipe or recents key starts (FallbackSwipeHandler constructor). */
     @JvmStatic
-    fun onGestureStart(context: Context, overHome: Boolean, atomic: Boolean) {
+    fun onGestureStart(context: Context, overHome: Boolean, atomic: Boolean, runningPackage: String?) {
         if (!isEnabled(context)) return
+        iconRect = null
+        if (!overHome && !atomic && runningPackage != null && inUse(context)) fetchIconRect(context, runningPackage)
         entry = when {
             !overHome -> SmartiscanBackdrop.Entry.APP
             atomic -> SmartiscanBackdrop.Entry.KEY_HOME
@@ -136,6 +159,70 @@ object SmartiscanRecents {
         SmartiscanBackdrop.get()?.onEntry(entry)
         panel()?.onSmartiscanEntry(entry)
     }
+
+    /** A11 RECENTS_LAUNCH_DURATION (300 ms) instead of Launcher3 [stock] when the Smartisan recents is in use. */
+    @JvmStatic
+    fun launchDuration(context: Context, stock: Int): Int = if (inUse(context)) LAUNCH_MS else stock
+
+    /**
+     * A11 composeRecentsLaunchAnimator, on top of the stock window animation (TaskViewUtils): the app fades
+     * in over the first 200 ms (FloatProp(0, 1, 0, 200, LINEAR)); strip and broom go in 260 ms.
+     */
+    @JvmStatic
+    fun onLaunchWindowAnimator(
+        recentsView: com.android.quickstep.views.RecentsView<*, *>,
+        taskView: com.android.quickstep.views.TaskView,
+        handles: Array<com.android.quickstep.RemoteTargetGluer.RemoteTargetHandle>,
+        out: com.android.launcher3.anim.PendingAnimation,
+    ) {
+        val panel = recentsView as? SmartiscanRecentsView ?: return
+        if (!inUse(panel.context)) return
+        // The opening window above the recents window (A11 Z_BOOST_BASE): the recents window is opaque here
+        // (the blurred desktop), so a window under it would only show at the end.
+        for (h in handles) h.taskViewSimulator.setDrawsBelowRecents(false)
+        // A11 cards show a screenshot, so the app can fade in over it. The running task's card here is the live
+        // tile (a hole onto the app window): fading that window would show the wallpaper, so only other tasks fade.
+        if (!taskView.isRunningTask) {
+            val fadeIn = com.android.app.animation.Interpolators.clampToProgress(
+                com.android.app.animation.Interpolators.LINEAR, 0f, APP_FADE_IN_MS / LAUNCH_MS.toFloat())
+            for (h in handles) {
+                out.addFloat(h.transformParams, com.android.quickstep.util.TransformParams.TARGET_ALPHA, 0f, 1f, fadeIn)
+            }
+        }
+        panel.onLaunchAnimation(out)
+    }
+
+    /**
+     * A11 SwipeUpAnim (swipe home into the icon): two spring stages per axis; the first lasts 50 ms, so the
+     * second sets the motion: x 455 / 0.99, y 253 / 0.99, scale 450 / 0.99 (stiffness / damping ratio).
+     * TODO(verify): the 50 ms first stage (x 459 / 0.96, y 244 / 0.96, scale 306 / 0.9, start at 0.62 x the
+     * finger speed, aiming 70% of the way) is not reproduced.
+     */
+    @JvmStatic
+    fun homeSprings(context: Context): FloatArray? =
+        if (inUse(context)) floatArrayOf(455f, 0.99f, 253f, 0.99f, 450f) else null
+
+    /**
+     * A11 swipe home into an icon: the window stays opaque until it is half way from its size to the icon's, then
+     * fades as 1 - decelerate((w - half) / (end - half)) = (1 - x)^2. -1 = stock (no icon, or switch off).
+     */
+    @JvmStatic
+    fun homeWindowAlpha(context: Context, progress: Float, hasIcon: Boolean): Float {
+        if (!hasIcon || !inUse(context)) return -1f
+        if (progress <= 0.5f) return 1f
+        val x = ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f)
+        return (1 - x) * (1 - x)
+    }
+
+    /** The window starts flying to the desktop from an app (FallbackHomeAnimationFactory.playAtomicAnimation). */
+    @JvmStatic
+    fun onHomeFlyStart(context: Context, hasIcon: Boolean) {
+        if (!inUse(context)) return
+        SmartiscanBackdrop.get()?.onHomeFly(hasIcon)
+    }
+
+    const val LAUNCH_MS = 300
+    const val APP_FADE_IN_MS = 200
 
     /** BACK in recents (RecentsActivity.onBackPressed): A11 goes to the desktop. True when handled. */
     @JvmStatic

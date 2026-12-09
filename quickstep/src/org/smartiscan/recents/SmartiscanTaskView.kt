@@ -89,6 +89,36 @@ class SmartiscanTaskView @JvmOverloads constructor(
         hideIcons()
     }
 
+    /**
+     * Opening a card that is not the running app (A11 composeRecentsLaunchAnimator, 300 ms TOUCH_RESPONSE). A16
+     * either merges the start into the running recents transition or opens it on its own transition; in both the
+     * new window stays under the recents window (opaque here: the blurred desktop) and shows only at the end. So
+     * the A11 motion plays in our window: the card (its screenshot) grows to the full screen, the neighbours are
+     * pushed out, strip and broom go; then the task starts without a window animation over the full screen
+     * screenshot. The running app's card keeps the stock live tile launch, which grows the real window.
+     */
+    override fun launchAsStaticTile(): com.android.launcher3.util.RunnableList? {
+        val rv = recentsView as? SmartiscanRecentsView
+        if (rv == null || !SmartiscanRecents.inUse(context) || isRunningTask) return super.launchAsStaticTile()
+        val done = com.android.launcher3.util.RunnableList()
+        val start = Runnable {
+            rv.playSmartiscanLaunch(this) {
+                launchWithoutAnimation(false) { ok ->
+                    done.executeAllAndDestroy()
+                    // the cards go back to rest once recents is out of sight (or at once if it failed)
+                    rv.postDelayed({ rv.resetAfterSmartiscanLaunch() }, if (ok) RESET_AFTER_LAUNCH_MS else 0L)
+                }
+            }
+        }
+        if (rv.runningTaskViewId != -1 && rv.recentsAnimationController != null) {
+            // the live tile becomes its screenshot and the recents animation ends with recents on top
+            rv.switchToScreenshot { rv.finishRecentsAnimation(true) { start.run() } }
+        } else {
+            start.run()
+        }
+        return done
+    }
+
     /** No icon menu: touches on the card are the card's (tap, swipe up, pull down). */
     override fun offerTouchToChildren(event: MotionEvent): Boolean = false
 
@@ -105,5 +135,6 @@ class SmartiscanTaskView @JvmOverloads constructor(
     companion object {
         const val PIN_DP = 60f
         const val PIN_MS = 180L
+        const val RESET_AFTER_LAUNCH_MS = 500L
     }
 }

@@ -16,6 +16,7 @@
 package com.android.quickstep.util;
 
 
+import org.smartiscan.recents.SmartiscanRecents;
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
 import android.animation.Animator;
@@ -461,6 +462,12 @@ public class RectFSpringAnim extends ReleaseCheck {
             rectStiffness = shouldUseHigherStiffness
                     ? rp.getFloat(R.dimen.swipe_up_rect_scale_higher_stiffness)
                     : rp.getFloat(R.dimen.swipe_up_rect_scale_stiffness);
+            // Smartiscan: A11 swipe-home springs (x, damping, y, damping, scale) (P1.2)
+            float[] smt = SmartiscanRecents.homeSprings(context);
+            if (smt != null) {
+                stiffnessX = smt[0]; dampingX = smt[1]; stiffnessY = smt[2]; dampingY = smt[3];
+                rectStiffness = smt[4];
+            }
         }
 
         private @Tracking int getDefaultTracking(@Nullable DeviceProfile deviceProfile) {
