@@ -198,6 +198,67 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
             setBackgroundColor(STRIP_BACKGROUND)
         }
 
+        private var downX = 0f
+        private var downIcon: TaskView? = null
+        private var dragging = false
+        private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+
+        /** Centre x of a card's icon in the strip (same placement as [onDraw], at rest). */
+        private fun iconX(p: SmartiscanRecentsView, tv: TaskView): Float {
+            val size = height - 2 * a11dp(STRIP_PADDING_DP)
+            val pageDistance = p.smartiscanPageDistance().takeIf { it > 0 } ?: return Float.NaN
+            return width / 2f + p.smartiscanCardRestOffset(tv) * (size + a11dp(ICON_SPACING_DP)) / pageDistance
+        }
+
+        private fun iconAt(x: Float): TaskView? {
+            val p = panel ?: return null
+            val half = (height - 2 * a11dp(STRIP_PADDING_DP)) / 2f
+            return p.smartiscanTaskViews().firstOrNull { abs(iconX(p, it) - x) <= half }
+        }
+
+        /**
+         * A11 IconsIndicator: a tap on an icon (down and up on the same one) scrolls to its card, or opens it when
+         * it is the centred one; a drag moves the cards at 3x the finger (events go to the carousel scaled).
+         */
+        override fun onTouchEvent(ev: android.view.MotionEvent): Boolean {
+            val p = panel ?: return false
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = ev.x
+                    downIcon = iconAt(ev.x)
+                    dragging = false
+                    forward(p, ev)
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && abs(ev.x - downX) > slop) dragging = true
+                    forward(p, ev)
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    forward(p, ev)
+                    val tv = downIcon
+                    if (!dragging && tv != null && iconAt(ev.x) === tv) p.smartiscanOpenFromStrip(tv)
+                    downIcon = null
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    forward(p, ev)
+                    downIcon = null
+                }
+            }
+            return true
+        }
+
+        /** A11 PagedView.dispatchTouchEvent(ev, 3.0): x relative to the down point times 3, in panel coordinates. */
+        private fun forward(p: SmartiscanRecentsView, ev: android.view.MotionEvent) {
+            if (ev.actionMasked != android.view.MotionEvent.ACTION_DOWN && !dragging &&
+                ev.actionMasked != android.view.MotionEvent.ACTION_UP && ev.actionMasked != android.view.MotionEvent.ACTION_CANCEL) return
+            val e = android.view.MotionEvent.obtain(ev)
+            val x = downX + (ev.x - downX) * TOUCH_SCALE
+            e.setLocation(x + left - p.left, ev.y + top - p.top)
+            if (!dragging && ev.actionMasked == android.view.MotionEvent.ACTION_UP) e.action = android.view.MotionEvent.ACTION_CANCEL
+            p.onTouchEvent(e)
+            e.recycle()
+        }
+
         fun onTasksChanged() {
             val live = HashSet<Int>()
             panel?.smartiscanTaskViews()?.forEach { tv -> task(tv)?.let { live += it.key.id; load(it) } }
@@ -268,6 +329,7 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
         const val ICON_SCALE_DOWN = 0.15f
         const val ICON_FADE = 0.6f
         const val EMPTY_IMAGE_DP = 120f
+        const val TOUCH_SCALE = 3f
         const val STRIP_BACKGROUND = 0x0cffffff
         const val EMPTY_TEXT_COLOR = 0x9affffff.toInt()
     }

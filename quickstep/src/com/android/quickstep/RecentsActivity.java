@@ -478,6 +478,8 @@ public final class RecentsActivity extends StatefulActivity<RecentsState> implem
 
     @Override
     public void onBackPressed() {
+        // Smartiscan: A11 RecentsPsp BACK closes to the desktop (hideWithAnimation) (P1.2)
+        if (SmartiscanRecents.onBack(this)) return;
         getStateManager().getState().onBackInvoked(this);
     }
 

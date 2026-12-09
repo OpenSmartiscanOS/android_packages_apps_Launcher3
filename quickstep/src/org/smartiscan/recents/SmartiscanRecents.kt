@@ -137,6 +137,16 @@ object SmartiscanRecents {
         panel()?.onSmartiscanEntry(entry)
     }
 
+    /** BACK in recents (RecentsActivity.onBackPressed): A11 goes to the desktop. True when handled. */
+    @JvmStatic
+    fun onBack(activity: RecentsActivity): Boolean {
+        if (!inUse(activity)) return false
+        val p = activity.getOverviewPanel() as? SmartiscanRecentsView ?: return false
+        if (!activity.isInState(com.android.quickstep.fallback.RecentsState.DEFAULT)) return false
+        p.startHome()
+        return true
+    }
+
     /** The Smartisan panel of the created recents activity, if any. */
     @JvmStatic
     fun panel(): SmartiscanRecentsView? =

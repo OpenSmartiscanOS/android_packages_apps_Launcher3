@@ -367,6 +367,22 @@ class SmartiscanRecentsView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * A11 PagedView.requestScrollToTask: the centred card opens; another one is scrolled to (200 ms for a
+     * neighbour, 100 ms per page otherwise).
+     */
+    fun smartiscanOpenFromStrip(tv: TaskView) {
+        if (hiding != null || clearing) return
+        val target = indexOfChild(tv)
+        if (target < 0) return
+        if (target == mCurrentPage) {
+            tv.launchWithAnimation()
+            return
+        }
+        val d = abs(target - mCurrentPage)
+        snapToPage(target, if (d == 1) 200 else d * 100)
+    }
+
     // ---------------------------------------------------------------- lock (A11 pin), UI only until P5.1
 
     fun togglePin(tv: SmartiscanTaskView) {
