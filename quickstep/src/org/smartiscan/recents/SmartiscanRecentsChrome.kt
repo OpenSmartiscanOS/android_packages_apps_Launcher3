@@ -268,11 +268,40 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
 
         private fun task(tv: TaskView): Task? = tv.taskContainers.firstOrNull()?.task
 
+        /**
+         * A11 IconLoader asks the package manager, which in SmartisanOS gives the theme's icon (the one on the
+         * desktop), without the desktop shadow. Here: the theme icon from the SDK (icons/<package>, the same
+         * source as our desktop, SmartiscanLauncher IconFactory.rawIcon), off the main thread; apps without a
+         * theme icon keep the Launcher3 task icon. TODO(verify): A11 marks icons of other users (dual apps)
+         * with its doppelganger badge; not done.
+         */
         private fun load(task: Task) {
             val id = task.key.id
             if (id in icons || id in loading) return
-            task.icon?.let { icons[id] = it; return }
+            val pkg = task.key.packageName
             loading += id
+            val app = context.applicationContext
+            com.android.launcher3.util.Executors.THREAD_POOL_EXECUTOR.execute {
+                val themed = try {
+                    pkg?.let { ThemeManager.from(app).getAppIcon(it) }?.mutate()
+                } catch (e: Exception) {
+                    null
+                }
+                post {
+                    if (themed != null) {
+                        loading -= id
+                        icons[id] = themed
+                        invalidate()
+                    } else {
+                        loadTaskIcon(task)
+                    }
+                }
+            }
+        }
+
+        private fun loadTaskIcon(task: Task) {
+            val id = task.key.id
+            task.icon?.let { loading -= id; icons[id] = it; invalidate(); return }
             RecentsModel.INSTANCE.get(context).iconCache.getIconInBackground(task) { icon, _, _ ->
                 loading -= id
                 icons[id] = icon
@@ -294,7 +323,8 @@ class SmartiscanRecentsChrome @JvmOverloads constructor(
             val slide = ((dp - 0.5f) * 2f).coerceIn(0f, 1f) * iconDistance
             for (tv in p.smartiscanTaskViews()) {
                 val task = task(tv) ?: continue
-                val icon = icons[task.key.id] ?: task.icon ?: continue
+                // not task.icon while loading: the app's own icon would flash before the theme's
+                val icon = icons[task.key.id] ?: continue
                 val offset = p.smartiscanCardRestOffset(tv)
                 val d = min(1f, abs(offset) / pageDistance)
                 val c = (-cos(PI * d) / 2 + 0.5).toFloat()
